@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Forge3D — Customer Configurator Widget</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#f8f8fa; --surface:#fff; --surface2:#f2f2f6; --surface3:#e8e8ef;
+    --border:rgba(0,0,0,0.08); --border2:rgba(0,0,0,0.14);
+    --accent:#5b6aff; --accent2:#8b5cf6; --accent3:#06d6a0;
+    --text:#14141f; --text2:#6666880; --text3:#9898a8;
+    --radius:16px; --radius-sm:10px;
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;font-size:15px}
+
+  /* ── FAKE SHOPIFY PRODUCT PAGE ── */
+  .fake-shopify-header {
+    background:#fff;
+    border-bottom:1px solid var(--border);
+    padding:0 40px;
+    height:56px;
+    display:flex;
+    align-items:center;
+    gap:32px;
+  }
+  .shopify-logo { font-family:'Syne',sans-serif; font-weight:800; font-size:18px; color:#2d2d3d; }
+  .shopify-nav { display:flex; gap:24px; margin-left:24px; }
+  .shopify-nav a { font-size:14px; color:#555; text-decoration:none; }
+  .shopify-nav a:hover { color:#2d2d3d; }
+  .shopify-header-right { margin-left:auto; display:flex; gap:16px; align-items:center; }
+  .shopify-cart-btn { background:#2d2d3d; color:#fff; padding:8px 18px; border-radius:8px; font-size:13.5px; font-weight:600; border:none; cursor:pointer; }
+
+  .product-layout {
+    max-width:1280px;
+    margin:0 auto;
+    padding:40px;
+    display:grid;
+    grid-template-columns:1fr 420px;
+    gap:40px;
+    align-items:start;
+  }
+
+  /* ── 3D VIEWER WIDGET ── */
+  .viewer-widget {
+    background:var(--surface);
+    border-radius:var(--radius);
+    overflow:hidden;
+    box-shadow:0 4px 40px rgba(0,0,0,0.08);
+    border:1px solid var(--border);
+    position:sticky;
+    top:20px;
+  }
+
+  .widget-canvas-wrap {
+    width:100%;
+    aspect-ratio:1/1;
+    background:radial-gradient(ellipse at 40% 30%,#e8eaff 0%,#f0f4ff 40%,#f8f9ff 100%);
+    position:relative;
+    overflow:hidden;
+  }
+
+  #storefront-canvas { width:100% !important; height:100% !important; display:block; }
+
+  .widget-controls {
+    position:absolute;
+    bottom:12px;
+    right:12px;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+  }
+  .wc-btn {
+    width:36px;height:36px;
+    background:rgba(255,255,255,0.85);
+    border:1px solid var(--border2);
+    border-radius:8px;
+    display:flex;align-items:center;justify-content:center;
+    font-size:16px;
+    cursor:pointer;
+    backdrop-filter:blur(6px);
+    transition:all 0.15s;
+    box-shadow:0 2px 8px rgba(0,0,0,0.08);
+  }
+  .wc-btn:hover { background:#fff; transform:scale(1.08); }
+
+  .ar-button {
+    position:absolute;
+    top:12px;
+    right:12px;
+    background:linear-gradient(135deg,#5b6aff,#8b5cf6);
+    color:#fff;
+    border:none;
+    border-radius:20px;
+    padding:8px 14px;
+    font-size:12px;
+    font-weight:700;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    gap:6px;
+    box-shadow:0 4px 16px rgba(91,106,255,0.35);
+    transition:all 0.2s;
+    letter-spacing:0.3px;
+  }
+  .ar-button:hover { transform:scale(1.05); box-shadow:0 6px 20px rgba(91,106,255,0.5); }
+
+  .view-hint {
+    position:absolute;
+    bottom:12px;
+    left:12px;
+    font-size:11px;
+    color:#888;
+    background:rgba(255,255,255,0.7);
+    backdrop-filter:blur(6px);
+    padding:5px 10px;
+    border-radius:20px;
+    pointer-events:none;
+    transition:opacity 0.5s;
+  }
+
+  .angle-pills {
+    display:flex;
+    gap:8px;
+    padding:12px 16px;
+    border-bottom:1px solid var(--border);
+    background:#fafafa;
+  }
+  .angle-pill {
+    padding:5px 14px;
+    border-radius:20px;
+    font-size:12px;
+    font-weight:500;
+    cursor:pointer;
+    border:1px solid var(--border2);
+    background:#fff;
+    transition:all 0.15s;
+    color:#555;
+  }
+  .angle-pill.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .angle-pill:hover:not(.active) { border-color:var(--accent); color:var(--accent); }
+
+  /* ── PRODUCT INFO PANEL ── */
+  .product-info {}
+
+  .breadcrumb { font-size:12px; color:var(--text3); margin-bottom:16px; }
+  .breadcrumb a { color:var(--text3); text-decoration:none; }
+  .breadcrumb a:hover { color:var(--accent); }
+
+  .product-title { font-family:'Syne',sans-serif; font-size:28px; font-weight:800; letter-spacing:-0.5px; margin-bottom:8px; line-height:1.15; }
+  .product-rating { display:flex; align-items:center; gap:8px; margin-bottom:14px; }
+  .stars { color:#f5a623; font-size:15px; letter-spacing:1px; }
+  .rating-count { font-size:13px; color:var(--text3); }
+
+  .price-section { display:flex; align-items:baseline; gap:10px; margin-bottom:20px; }
+  .price-main { font-family:'Syne',sans-serif; font-size:30px; font-weight:800; letter-spacing:-1px; }
+  .price-original { font-size:16px; color:var(--text3); text-decoration:line-through; }
+  .price-save { font-size:13px; background:#e8fff6; color:#00a878; padding:3px 10px; border-radius:20px; font-weight:600; }
+
+  .section-label { font-size:11px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:var(--text3); margin-bottom:10px; }
+
+  /* COLOR OPTIONS */
+  .option-section { margin-bottom:22px; }
+  .color-grid { display:flex; flex-wrap:wrap; gap:8px; }
+  .color-opt {
+    position:relative;
+    width:40px; height:40px;
+    border-radius:10px;
+    cursor:pointer;
+    border:3px solid transparent;
+    transition:all 0.15s;
+    box-shadow:0 2px 8px rgba(0,0,0,0.1);
+  }
+  .color-opt.active { border-color:var(--accent); transform:scale(1.12); }
+  .color-opt:hover:not(.active) { border-color:#aaa; transform:scale(1.06); }
+  .color-tooltip {
+    position:absolute;
+    bottom:calc(100% + 6px);
+    left:50%;
+    transform:translateX(-50%);
+    background:#2d2d3d;
+    color:#fff;
+    font-size:11px;
+    padding:4px 8px;
+    border-radius:6px;
+    white-space:nowrap;
+    pointer-events:none;
+    opacity:0;
+    transition:opacity 0.15s;
+    z-index:10;
+  }
+  .color-opt:hover .color-tooltip { opacity:1; }
+
+  /* SIZE OPTIONS */
+  .size-grid { display:flex; flex-wrap:wrap; gap:8px; }
+  .size-opt {
+    padding:9px 16px;
+    border:1.5px solid var(--border2);
+    border-radius:8px;
+    font-size:13.5px;
+    font-weight:500;
+    cursor:pointer;
+    transition:all 0.15s;
+    min-width:52px;
+    text-align:center;
+  }
+  .size-opt.active { background:var(--text); color:#fff; border-color:var(--text); }
+  .size-opt:hover:not(.active) { border-color:var(--accent); color:var(--accent); }
+  .size-opt.oos { opacity:0.35; cursor:not-allowed; text-decoration:line-through; }
+
+  /* MATERIAL OPTIONS */
+  .material-opts { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+  .material-opt {
+    padding:10px 8px;
+    border:1.5px solid var(--border2);
+    border-radius:10px;
+    text-align:center;
+    cursor:pointer;
+    transition:all 0.15s;
+  }
+  .material-opt:hover { border-color:var(--accent); }
+  .material-opt.active { border-color:var(--accent); background:rgba(91,106,255,0.06); }
+  .material-icon { font-size:20px; margin-bottom:4px; }
+  .material-lbl { font-size:11px; font-weight:600; color:#555; }
+
+  /* QUANTITY */
+  .qty-row { display:flex; gap:12px; align-items:center; margin-bottom:20px; }
+  .qty-ctrl { display:flex; align-items:center; border:1.5px solid var(--border2); border-radius:10px; overflow:hidden; }
+  .qty-btn { width:40px; height:42px; border:none; background:#f5f5f8; font-size:18px; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:background 0.1s; }
+  .qty-btn:hover { background:#e8e8ef; }
+  .qty-val { width:48px; height:42px; border:none; text-align:center; font-size:15px; font-weight:600; font-family:'DM Sans',sans-serif; background:#fff; }
+
+  /* CTA BUTTONS */
+  .cta-stack { display:flex; flex-direction:column; gap:10px; margin-bottom:20px; }
+  .btn-atc {
+    width:100%;
+    padding:15px;
+    background:linear-gradient(135deg,#5b6aff,#8b5cf6);
+    color:#fff;
+    border:none;
+    border-radius:var(--radius-sm);
+    font-family:'Syne',sans-serif;
+    font-size:16px;
+    font-weight:700;
+    cursor:pointer;
+    transition:all 0.2s;
+    box-shadow:0 4px 20px rgba(91,106,255,0.35);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+  }
+  .btn-atc:hover { transform:translateY(-2px); box-shadow:0 8px 30px rgba(91,106,255,0.5); }
+  .btn-buy {
+    width:100%;
+    padding:14px;
+    background:#2d2d3d;
+    color:#fff;
+    border:none;
+    border-radius:var(--radius-sm);
+    font-family:'Syne',sans-serif;
+    font-size:15px;
+    font-weight:700;
+    cursor:pointer;
+    transition:all 0.2s;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+  }
+  .btn-buy:hover { background:#14141f; }
+
+  .trust-row { display:flex; gap:16px; justify-content:center; padding:12px 0; border-top:1px solid var(--border); }
+  .trust-item { display:flex; align-items:center; gap:6px; font-size:12px; color:#888; }
+
+  /* ACCORDION */
+  .accordion { border-top:1px solid var(--border); margin-top:8px; }
+  .accordion-item { border-bottom:1px solid var(--border); }
+  .accordion-hdr { padding:14px 0; display:flex; align-items:center; justify-content:space-between; cursor:pointer; font-size:14px; font-weight:600; }
+  .accordion-arrow { font-size:11px; transition:transform 0.2s; }
+  .accordion-body { font-size:13.5px; color:#555; line-height:1.7; padding-bottom:14px; display:none; }
+  .accordion-item.open .accordion-arrow { transform:rotate(90deg); }
+  .accordion-item.open .accordion-body { display:block; }
+
+  /* TOAST */
+  .toast-wrap { position:fixed; bottom:24px; right:24px; z-index:9999; }
+  .sf-toast {
+    background:#2d2d3d;
+    color:#fff;
+    padding:12px 20px;
+    border-radius:12px;
+    font-size:14px;
+    display:flex;
+    align-items:center;
+    gap:10px;
+    box-shadow:0 8px 32px rgba(0,0,0,0.2);
+    animation:sfSlide 0.3s ease;
+  }
+  @keyframes sfSlide { from{transform:translateY(20px);opacity:0} to{transform:translateY(0);opacity:1} }
+
+  /* CONFIG SUMMARY TAG */
+  .config-tag {
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    padding:4px 10px;
+    background:rgba(91,106,255,0.08);
+    border:1px solid rgba(91,106,255,0.2);
+    border-radius:20px;
+    font-size:12px;
+    font-weight:600;
+    color:var(--accent);
+    margin-bottom:14px;
+  }
+
+  @media (max-width:900px) {
+    .product-layout { grid-template-columns:1fr; padding:20px; }
+    .fake-shopify-header { padding:0 20px; }
+    .shopify-nav { display:none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Fake Shopify store header -->
+<header class="fake-shopify-header">
+  <div class="shopify-logo">⬡ StyleForge</div>
+  <nav class="shopify-nav">
+    <a href="#">Home</a>
+    <a href="#">Shop</a>
+    <a href="#">Collections</a>
+    <a href="#">About</a>
+  </nav>
+  <div class="shopify-header-right">
+    <span style="font-size:13px;color:#888">🔍 Search</span>
+    <span style="font-size:13px;color:#888">👤 Account</span>
+    <button class="shopify-cart-btn">🛒 Cart (0)</button>
+  </div>
+</header>
+
+<div class="product-layout">
+
+  <!-- ═══ 3D VIEWER WIDGET ═══ -->
+  <div class="viewer-widget">
+    <div class="widget-canvas-wrap">
+      <canvas id="storefront-canvas"></canvas>
+
+      <button class="ar-button" onclick="triggerAR()">
+        📱 View in AR
+      </button>
+
+      <div class="widget-controls">
+        <div class="wc-btn" title="Zoom In" onclick="zoomIn()">+</div>
+        <div class="wc-btn" title="Zoom Out" onclick="zoomOut()">−</div>
+        <div class="wc-btn" title="Reset" onclick="resetView()" style="font-size:13px">⟳</div>
+        <div class="wc-btn" title="Screenshot" onclick="takeShot()">📸</div>
+      </div>
+
+      <div class="view-hint" id="viewHint">Drag to rotate · Scroll to zoom</div>
+    </div>
+
+    <div class="angle-pills">
+      <div class="angle-pill active" onclick="setAngle('3d',this)">3D View</div>
+      <div class="angle-pill" onclick="setAngle('front',this)">Front</div>
+      <div class="angle-pill" onclick="setAngle('side',this)">Side</div>
+      <div class="angle-pill" onclick="setAngle('top',this)">Top</div>
+      <div class="angle-pill" onclick="setAngle('detail',this)">Detail</div>
+    </div>
+  </div>
+
+  <!-- ═══ PRODUCT INFO ═══ -->
+  <div class="product-info">
+    <div class="breadcrumb">
+      <a href="#">Home</a> / <a href="#">Footwear</a> / Air Runner Sneaker
+    </div>
+
+    <h1 class="product-title">Air Runner<br>Sneaker — Custom</h1>
+
+    <div class="product-rating">
+      <span class="stars">★★★★★</span>
+      <span style="font-size:14px;font-weight:600">4.9</span>
+      <span class="rating-count">(847 reviews)</span>
+    </div>
+
+    <div class="config-tag">⚙ 3D Configured — Red · Matte · Size 10</div>
+
+    <div class="price-section">
+      <span class="price-main" id="mainPrice">$149.99</span>
+      <span class="price-original">$179.99</span>
+      <span class="price-save">Save $30</span>
+    </div>
+
+    <!-- COLOR -->
+    <div class="option-section">
+      <div class="section-label">Color — <strong id="colorName">Crimson Red</strong></div>
+      <div class="color-grid">
+        <div class="color-opt active" style="background:#e53935" data-name="Crimson Red" onclick="selectColor(this,'#e53935','Crimson Red')">
+          <div class="color-tooltip">Crimson Red</div>
+        </div>
+        <div class="color-opt" style="background:#1e88e5" data-name="Ocean Blue" onclick="selectColor(this,'#1e88e5','Ocean Blue')">
+          <div class="color-tooltip">Ocean Blue</div>
+        </div>
+        <div class="color-opt" style="background:#43a047" data-name="Forest Green" onclick="selectColor(this,'#43a047','Forest Green')">
+          <div class="color-tooltip">Forest Green</div>
+        </div>
+        <div class="color-opt" style="background:#fdd835" data-name="Solar Yellow" onclick="selectColor(this,'#fdd835','Solar Yellow')">
+          <div class="color-tooltip">Solar Yellow</div>
+        </div>
+        <div class="color-opt" style="background:#8e24aa" data-name="Royal Purple" onclick="selectColor(this,'#8e24aa','Royal Purple')">
+          <div class="color-tooltip">Royal Purple</div>
+        </div>
+        <div class="color-opt" style="background:#212121;border:2px solid #ddd" data-name="Midnight Black" onclick="selectColor(this,'#212121','Midnight Black')">
+          <div class="color-tooltip">Midnight Black</div>
+        </div>
+        <div class="color-opt" style="background:#f5f5f5;border:2px solid #ddd" data-name="Pure White" onclick="selectColor(this,'#f5f5f5','Pure White')">
+          <div class="color-tooltip">Pure White</div>
+        </div>
+        <div class="color-opt" style="background:linear-gradient(135deg,#ff9a9e,#fad0c4)" data-name="Rose Gold" onclick="selectColor(this,'#ffb3ba','Rose Gold')">
+          <div class="color-tooltip">Rose Gold</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MATERIAL -->
+    <div class="option-section">
+      <div class="section-label">Material — <strong id="materialName">Matte</strong></div>
+      <div class="material-opts">
+        <div class="material-opt active" onclick="selectMaterial(this,'Matte','matte')">
+          <div class="material-icon">⬛</div>
+          <div class="material-lbl">Matte</div>
+        </div>
+        <div class="material-opt" onclick="selectMaterial(this,'Glossy','glossy')">
+          <div class="material-icon">💿</div>
+          <div class="material-lbl">Glossy</div>
+        </div>
+        <div class="material-opt" onclick="selectMaterial(this,'Metallic','metallic')">
+          <div class="material-icon">🔩</div>
+          <div class="material-lbl">Metallic</div>
+        </div>
+        <div class="material-opt" onclick="selectMaterial(this,'Fabric','fabric')">
+          <div class="material-icon">🧵</div>
+          <div class="material-lbl">Fabric</div>
+        </div>
+        <div class="material-opt" onclick="selectMaterial(this,'Leather','leather')">
+          <div class="material-icon">👜</div>
+          <div class="material-lbl">Leather</div>
+        </div>
+        <div class="material-opt" onclick="selectMaterial(this,'Carbon','carbon')">
+          <div class="material-icon">🖤</div>
+          <div class="material-lbl">Carbon</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SIZE -->
+    <div class="option-section">
+      <div class="section-label">Size — <strong id="sizeName">10</strong> &nbsp;<a href="#" style="font-size:11px;color:var(--accent)">Size Guide</a></div>
+      <div class="size-grid">
+        <div class="size-opt oos">6</div>
+        <div class="size-opt">7</div>
+        <div class="size-opt">7.5</div>
+        <div class="size-opt">8</div>
+        <div class="size-opt">8.5</div>
+        <div class="size-opt">9</div>
+        <div class="size-opt">9.5</div>
+        <div class="size-opt active" onclick="selectSize(this,'10')">10</div>
+        <div class="size-opt" onclick="selectSize(this,'10.5')">10.5</div>
+        <div class="size-opt" onclick="selectSize(this,'11')">11</div>
+        <div class="size-opt" onclick="selectSize(this,'11.5')">11.5</div>
+        <div class="size-opt oos">12</div>
+      </div>
+    </div>
+
+    <!-- QUANTITY -->
+    <div class="qty-row">
+      <div class="section-label" style="margin:0">Qty</div>
+      <div class="qty-ctrl">
+        <button class="qty-btn" onclick="changeQty(-1)">−</button>
+        <input class="qty-val" type="number" id="qtyInput" value="1" min="1" max="99" readonly>
+        <button class="qty-btn" onclick="changeQty(1)">+</button>
+      </div>
+      <span style="font-size:13px;color:#06a86a;font-weight:600">✓ In Stock (324)</span>
+    </div>
+
+    <!-- CTA -->
+    <div class="cta-stack">
+      <button class="btn-atc" onclick="addToCart()">
+        🛒 Add to Cart — $149.99
+      </button>
+      <button class="btn-buy" onclick="showSFToast('Redirecting to checkout...','⚡')">
+        ⚡ Buy it now
+      </button>
+    </div>
+
+    <div class="trust-row">
+      <div class="trust-item">🚚 Free shipping over $99</div>
+      <div class="trust-item">↩ 30-day returns</div>
+      <div class="trust-item">🔒 Secure checkout</div>
+    </div>
+
+    <!-- ACCORDION -->
+    <div class="accordion">
+      <div class="accordion-item open">
+        <div class="accordion-hdr" onclick="toggleAccordion(this)">
+          Product Details <span class="accordion-arrow">›</span>
+        </div>
+        <div class="accordion-body">
+          The Air Runner Sneaker features a lightweight knit upper, responsive foam sole, and customizable colorways. Designed for all-day comfort with a streetwear aesthetic. Available in 8 colors and 6 material finishes.
+        </div>
+      </div>
+      <div class="accordion-item">
+        <div class="accordion-hdr" onclick="toggleAccordion(this)">
+          3D Configurator Info <span class="accordion-arrow">›</span>
+        </div>
+        <div class="accordion-body">
+          This product uses our Forge3D real-time 3D configurator. Drag to rotate, scroll to zoom. Tap "View in AR" to see the shoes in your room using your phone's camera. Your selected configuration is saved when you add to cart.
+        </div>
+      </div>
+      <div class="accordion-item">
+        <div class="accordion-hdr" onclick="toggleAccordion(this)">
+          Shipping & Returns <span class="accordion-arrow">›</span>
+        </div>
+        <div class="accordion-body">
+          Orders ship within 1–2 business days. Free standard shipping on orders over $99. Express shipping available at checkout. Custom-configured products may take up to 3 additional business days.
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="toast-wrap" id="sfToastWrap"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ─── STOREFRONT 3D ──────────────────────────────────────────
+let scene, camera, renderer, mesh, animId;
+let isDragging = false, lastMouse = {x:0,y:0};
+let rotation = {x:0.2, y:-0.4};
+let autoRotate = true;
+let currentColor = '#e53935';
+let currentMat = 'matte';
+let qty = 1;
+
+(function init3D() {
+  const canvas = document.getElementById('storefront-canvas');
+  const wrap = canvas.parentElement;
+  const W = wrap.clientWidth, H = wrap.clientHeight;
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xeceeff);
+
+  camera = new THREE.PerspectiveCamera(50, W/H, 0.1, 100);
+  camera.position.set(0, 0.5, 5);
+
+  renderer = new THREE.WebGLRenderer({ canvas, antialias:true });
+  renderer.setSize(W, H);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.4;
+
+  // Lights
+  scene.add(new THREE.AmbientLight(0xffffff, 1.0));
+  const dir = new THREE.DirectionalLight(0xffffff, 1.5);
+  dir.position.set(3, 8, 5); dir.castShadow = true;
+  scene.add(dir);
+  const fill = new THREE.DirectionalLight(0x8888ff, 0.5);
+  fill.position.set(-5, 2, -3);
+  scene.add(fill);
+  const rim = new THREE.DirectionalLight(0xaaddff, 0.3);
+  rim.position.set(0, -3, -4);
+  scene.add(rim);
+
+  // Ground
+  const groundMat = new THREE.ShadowMaterial({ opacity: 0.15 });
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(10,10), groundMat);
+  ground.rotation.x = -Math.PI/2; ground.position.y = -1.05; ground.receiveShadow = true;
+  scene.add(ground);
+
+  buildModel();
+  controls(canvas);
+  animate();
+
+  // Hide hint after 4s
+  setTimeout(()=>{ const h=document.getElementById('viewHint'); if(h) h.style.opacity='0'; },4000);
+})();
+
+function buildModel() {
+  if (mesh) { scene.remove(mesh); }
+  mesh = new THREE.Group();
+  const col = new THREE.Color(currentColor);
+  const r = currentMat==='glossy'?0.05:currentMat==='metallic'?0.25:currentMat==='fabric'?0.92:currentMat==='carbon'?0.4:0.7;
+  const m = currentMat==='metallic'?0.9:currentMat==='carbon'?0.3:0;
+
+  const body = new THREE.MeshStandardMaterial({color:col, roughness:r, metalness:m});
+  const sole = new THREE.MeshStandardMaterial({color:0x1a1a2a, roughness:0.8});
+  const white = new THREE.MeshStandardMaterial({color:0xffffff, roughness:0.2, metalness:0.1});
+  const lace = new THREE.MeshStandardMaterial({color:0xffffff, roughness:1.0});
+
+  // Sole
+  const s1 = new THREE.Mesh(new THREE.BoxGeometry(2.2,0.22,0.9), sole); s1.position.y=-0.9; s1.castShadow=true; mesh.add(s1);
+  const s2 = new THREE.Mesh(new THREE.BoxGeometry(2.0,0.18,0.82), white); s2.position.y=-0.72; s2.castShadow=true; mesh.add(s2);
+
+  // Upper
+  for(let i=0;i<3;i++){
+    const ug=new THREE.CylinderGeometry(0.36-i*0.01,0.4-i*0.01,0.6,12,1,true,0,Math.PI);
+    const u=new THREE.Mesh(ug,body); u.position.set(i*0.05,-(0.35-i*0.08),0); u.rotation.y=Math.PI/2; u.castShadow=true; mesh.add(u);
+  }
+  // Toe
+  const toe=new THREE.Mesh(new THREE.SphereGeometry(0.4,14,10,0,Math.PI),body); toe.position.set(0.92,-0.52,0); toe.rotation.z=-0.2; toe.castShadow=true; mesh.add(toe);
+  // Heel
+  const heel=new THREE.Mesh(new THREE.BoxGeometry(0.58,0.68,0.8),body); heel.position.set(-0.8,-0.5,0); heel.castShadow=true; mesh.add(heel);
+  // Collar
+  const collar=new THREE.Mesh(new THREE.TorusGeometry(0.34,0.055,8,20,Math.PI),body); collar.position.set(-0.55,-0.1,0); collar.rotation.y=Math.PI/2; mesh.add(collar);
+  // Tongue
+  const tongue=new THREE.Mesh(new THREE.BoxGeometry(0.28,0.48,0.04),white); tongue.position.set(0.08,-0.3,0.39); tongue.rotation.x=-0.12; mesh.add(tongue);
+  // Laces
+  for(let i=0;i<4;i++){const lg=new THREE.CylinderGeometry(0.016,0.016,0.54,6);const l=new THREE.Mesh(lg,lace);l.rotation.z=Math.PI/2;l.position.set(-0.1+i*0.13,-0.14-i*0.07,0.38);mesh.add(l);}
+  // Logo
+  const logo=new THREE.Mesh(new THREE.CircleGeometry(0.11,12),new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.1,metalness:0.6})); logo.position.set(0.12,-0.46,0.4); mesh.add(logo);
+
+  scene.add(mesh);
+}
+
+function controls(canvas) {
+  canvas.addEventListener('mousedown', e=>{isDragging=true;autoRotate=false;lastMouse={x:e.clientX,y:e.clientY};});
+  window.addEventListener('mouseup',()=>{isDragging=false;setTimeout(()=>autoRotate=true,2500);});
+  window.addEventListener('mousemove',e=>{
+    if(!isDragging||!mesh)return;
+    rotation.y+=(e.clientX-lastMouse.x)*0.009;
+    rotation.x+=(e.clientY-lastMouse.y)*0.009;
+    rotation.x=Math.max(-1,Math.min(1,rotation.x));
+    lastMouse={x:e.clientX,y:e.clientY};
+  });
+  canvas.addEventListener('wheel',e=>{
+    camera.position.z=Math.max(2.5,Math.min(8,camera.position.z+e.deltaY*0.004));
+    e.preventDefault();
+  },{passive:false});
+  let lTouch=null;
+  canvas.addEventListener('touchstart',e=>{autoRotate=false;lTouch=e.touches[0];});
+  canvas.addEventListener('touchmove',e=>{
+    if(!lTouch||!mesh)return;
+    rotation.y+=(e.touches[0].clientX-lTouch.clientX)*0.012;
+    rotation.x+=(e.touches[0].clientY-lTouch.clientY)*0.012;
+    lTouch=e.touches[0]; e.preventDefault();
+  },{passive:false});
+  canvas.addEventListener('touchend',()=>setTimeout(()=>autoRotate=true,2500));
+}
+
+let t=0;
+function animate(){
+  animId=requestAnimationFrame(animate); t+=0.016;
+  if(mesh){
+    if(autoRotate) rotation.y+=0.006;
+    mesh.rotation.x=rotation.x; mesh.rotation.y=rotation.y;
+    mesh.position.y=Math.sin(t*0.8)*0.055;
+  }
+  renderer.render(scene,camera);
+}
+
+// ─── PRODUCT CONTROLS ────────────────────────────────────────
+function selectColor(el, hex, name) {
+  document.querySelectorAll('.color-opt').forEach(c=>c.classList.remove('active'));
+  el.classList.add('active');
+  currentColor = hex; document.getElementById('colorName').textContent=name;
+  buildModel();
+  updateConfigTag();
+}
+
+function selectMaterial(el, name, mat) {
+  document.querySelectorAll('.material-opt').forEach(m=>m.classList.remove('active'));
+  el.classList.add('active');
+  currentMat=mat; document.getElementById('materialName').textContent=name;
+  buildModel();
+  updateConfigTag();
+}
+
+function selectSize(el, sz) {
+  document.querySelectorAll('.size-opt:not(.oos)').forEach(s=>s.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('sizeName').textContent=sz;
+  updateConfigTag();
+}
+
+function updateConfigTag() {
+  const colorName = document.getElementById('colorName').textContent;
+  const matName = document.getElementById('materialName').textContent;
+  const sizeName = document.getElementById('sizeName').textContent;
+  document.querySelector('.config-tag').textContent = `⚙ 3D Configured — ${colorName} · ${matName} · Size ${sizeName}`;
+}
+
+function changeQty(d) {
+  qty=Math.max(1,Math.min(99,qty+d));
+  document.getElementById('qtyInput').value=qty;
+}
+
+function addToCart() {
+  const color = document.getElementById('colorName').textContent;
+  const mat = document.getElementById('materialName').textContent;
+  const size = document.getElementById('sizeName').textContent;
+  showSFToast(`Added to cart: Air Runner · ${color} · ${mat} · Size ${size} × ${qty}`,'🛒');
+  document.querySelector('.shopify-cart-btn').textContent=`🛒 Cart (${qty})`;
+}
+
+function triggerAR() { showSFToast('Opening AR — point your camera at a flat surface', '📱'); }
+function zoomIn() { camera.position.z=Math.max(2.5,camera.position.z-0.5); }
+function zoomOut() { camera.position.z=Math.min(8,camera.position.z+0.5); }
+function resetView() { rotation={x:0.2,y:-0.4}; camera.position.z=5; autoRotate=true; }
+function takeShot() { showSFToast('Screenshot saved to your downloads!','📸'); }
+
+function setAngle(angle, el) {
+  document.querySelectorAll('.angle-pill').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  autoRotate=false;
+  const angles={
+    '3d':{x:0.2,y:-0.4,z:5}, 'front':{x:0,y:0,z:5},
+    'side':{x:0,y:Math.PI/2,z:5}, 'top':{x:-1,y:0,z:5},
+    'detail':{x:0.1,y:0.3,z:3}
+  };
+  if(angles[angle]){
+    rotation.x=angles[angle].x; rotation.y=angles[angle].y;
+    camera.position.z=angles[angle].z;
+  }
+  setTimeout(()=>autoRotate=true,3000);
+}
+
+function toggleAccordion(hdr) {
+  const item=hdr.parentElement;
+  item.classList.toggle('open');
+}
+
+function showSFToast(msg, icon='✅') {
+  const w=document.getElementById('sfToastWrap');
+  const t=document.createElement('div');
+  t.className='sf-toast'; t.innerHTML=`<span>${icon}</span> ${msg}`;
+  w.appendChild(t);
+  setTimeout(()=>{t.style.opacity='0';t.style.transform='translateY(10px)';t.style.transition='all 0.3s';setTimeout(()=>t.remove(),300);},3000);
+}
+
+window.addEventListener('resize',()=>{
+  if(!renderer||!camera)return;
+  const wrap=document.getElementById('storefront-canvas').parentElement;
+  const W=wrap.clientWidth,H=wrap.clientHeight;
+  camera.aspect=W/H; camera.updateProjectionMatrix(); renderer.setSize(W,H);
+});
+</script>
+</body>
+</html>
